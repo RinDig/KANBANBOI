@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stefan's Task Command Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header Styles */
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .date-time {
+            color: #718096;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: #f7fafc;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border-left: 4px solid #4299e1;
+        }
+
+        .stat-card .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2d3748;
+        }
+
+        .stat-card .stat-label {
+            font-size: 12px;
+            color: #718096;
+            text-transform: uppercase;
+        }
+
+        /* Filter Bar */
+        .filter-bar {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .filter-bar h3 {
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+
+        .filter-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .filter-btn.active {
+            transform: scale(1.05);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .filter-btn.filter-all {
+            background: #4a5568;
+            color: white;
+        }
+
+        /* Category specific colors */
+        .filter-btn.customer { background: #FFE5B4; color: #8B4513; }
+        .filter-btn.concrete { background: #E6E6FA; color: #4B0082; }
+        .filter-btn.crew { background: #E0F2E9; color: #2E7D32; }
+        .filter-btn.materials { background: #FFF0F5; color: #C71585; }
+        .filter-btn.internal { background: #F0F8FF; color: #4682B4; }
+        .filter-btn.planning { background: #FFFACD; color: #B8860B; }
+
+        /* Kanban Board */
+        .kanban-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .column {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            min-height: 500px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .column-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .column-count {
+            background: #e2e8f0;
+            color: #4a5568;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        /* Column specific colors */
+        .column.backlog .column-header { border-bottom-color: #cbd5e0; }
+        .column.this-week .column-header { border-bottom-color: #fbbf24; }
+        .column.in-progress .column-header { border-bottom-color: #60a5fa; }
+        .column.done .column-header { border-bottom-color: #34d399; }
+
+        /* Task Area */
+        .task-area {
+            min-height: 400px;
+            padding: 5px;
+        }
+
+        .task-area.drag-over {
+            background: #f0f9ff;
+            border-radius: 8px;
+        }
+
+        /* Task Cards */
+        .task-card {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: move;
+            transition: all 0.3s;
+            border-left: 4px solid;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .task-card.dragging {
+            opacity: 0.5;
+            transform: rotate(3deg);
+        }
+
+        /* Category specific task colors */
+        .task-card.customer { background: #FFF9F0; border-left-color: #FF8C00; }
+        .task-card.concrete { background: #F5F5FF; border-left-color: #6A5ACD; }
+        .task-card.crew { background: #F0FFF4; border-left-color: #32CD32; }
+        .task-card.materials { background: #FFF5FA; border-left-color: #FF1493; }
+        .task-card.internal { background: #F5FAFF; border-left-color: #1E90FF; }
+        .task-card.planning { background: #FFFEF5; border-left-color: #FFD700; }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .task-category {
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .task-title {
+            font-size: 14px;
+            color: #2d3748;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 10px;
+            font-size: 12px;
+            color: #718096;
+            align-items: center;
+        }
+
+        .priority-high {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 16px;
+        }
+
+        .priority-urgent {
+            background: #FF4444;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .task-client {
+            font-weight: bold;
+            color: #4a5568;
+        }
+
+        /* Add Task Button */
+        .add-task-btn {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #cbd5e0;
+            background: transparent;
+            border-radius: 8px;
+            color: #718096;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .add-task-btn:hover {
+            border-color: #4299e1;
+            color: #4299e1;
+            background: #f0f9ff;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .kanban-board {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .kanban-board {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Legend */
+        .legend {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-title {
+            font-size: 14px;
+            color: #4a5568;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .legend-items {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🎨 Stefan's Command Center</h1>
+            <div class="date-time" id="datetime">Loading...</div>
+            <div class="stats-bar">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-tasks">25</div>
+                    <div class="stat-label">Total Tasks</div>
+                </div>
+                <div class="stat-card" style="border-left-color: #FF4444;">
+                    <div class="stat-value" id="urgent-tasks">3</div>
+                    <div class="stat-label">Due Today</div>
+                </div>
+                <div class="stat-card" style="border-left-color: #fbbf24;">
+                    <div class="stat-value" id="week-tasks">7</div>
+                    <div class="stat-label">This Week</div>
+                </div>
+                <div class="stat-card" style="border-left-color: #60a5fa;">
+                    <div class="stat-value" id="progress-tasks">2</div>
+                    <div class="stat-label">In Progress</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-bar">
+            <h3>Filter by Category</h3>
+            <div class="filter-buttons">
+                <button class="filter-btn filter-all active" onclick="filterTasks('all')">
+                    📋 All Tasks
+                </button>
+                <button class="filter-btn customer" onclick="filterTasks('customer')">
+                    📧 Customer (9)
+                </button>
+                <button class="filter-btn concrete" onclick="filterTasks('concrete')">
+                    🏗️ Concrete (3)
+                </button>
+                <button class="filter-btn crew" onclick="filterTasks('crew')">
+                    👷 Crew (4)
+                </button>
+                <button class="filter-btn materials" onclick="filterTasks('materials')">
+                    📦 Materials (4)
+                </button>
+                <button class="filter-btn internal" onclick="filterTasks('internal')">
+                    🤝 Internal (3)
+                </button>
+                <button class="filter-btn planning" onclick="filterTasks('planning')">
+                    📅 Planning (2)
+                </button>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="legend">
+            <div class="legend-title">Priority Indicators</div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <span>🔥</span>
+                    <span>Urgent - Due Today</span>
+                </div>
+                <div class="legend-item">
+                    <span>⚡</span>
+                    <span>High Priority</span>
+                </div>
+                <div class="legend-item">
+                    <span>⏰</span>
+                    <span>Time Sensitive</span>
+                </div>
+                <div class="legend-item">
+                    <span>📌</span>
+                    <span>Normal Priority</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kanban Board -->
+        <div class="kanban-board">
+            <!-- Backlog Column -->
+            <div class="column backlog">
+                <div class="column-header">
+                    <div class="column-title">
+                        📝 Backlog
+                        <span class="column-count" id="backlog-count">8</span>
+                    </div>
+                </div>
+                <div class="task-area" id="backlog-tasks" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <!-- Long-term Planning Tasks -->
+                    <div class="task-card planning" draggable="true" ondragstart="drag(event)" data-category="planning">
+                        <div class="task-header">
+                            <span class="task-category">Planning</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Victor:</span> Shop blasting projects through year-end
+                        </div>
+                        <div class="task-meta">
+                            <span>📅 Monday meeting</span>
+                            <span>💰 Dates, sqft, pricing</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card planning" draggable="true" ondragstart="drag(event)" data-category="planning">
+                        <div class="task-header">
+                            <span class="task-category">Planning</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">US Soccer:</span> Plan remaining jobs through Summer 2025
+                        </div>
+                        <div class="task-meta">
+                            <span>📋 Material needs assessment</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Jerry Solomon:</span> Schedule floor painting
+                        </div>
+                        <div class="task-meta">
+                            <span>⏰ Before Oct 15 warehouse deadline</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Jared (Sanford):</span> Schedule basketball lines
+                        </div>
+                        <div class="task-meta">
+                            <span>🏀 Court marking</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Pastor Tom:</span> Schedule West Oaks touch-ups
+                        </div>
+                        <div class="task-meta">
+                            <span>🎨 Maintenance work</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card concrete" draggable="true" ondragstart="drag(event)" data-category="concrete">
+                        <div class="task-header">
+                            <span class="task-category">Concrete</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Coastal Construction:</span> Get start/finish dates
+                        </div>
+                        <div class="task-meta">
+                            <span>📅 Schedule coordination</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card concrete" draggable="true" ondragstart="drag(event)" data-category="concrete">
+                        <div class="task-header">
+                            <span class="task-category">Concrete</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">DACG:</span> Harbor Island Side 1 pour dates
+                        </div>
+                        <div class="task-meta">
+                            <span>🏨 Hotels needed</span>
+                            <span>📦 Materials to order</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Pickle Tile:</span> Winter Springs project details
+                        </div>
+                        <div class="task-meta">
+                            <span>📦 Check warehouse materials</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="add-task-btn" onclick="addTask('backlog')">+ Add Task</button>
+            </div>
+
+            <!-- This Week Column -->
+            <div class="column this-week">
+                <div class="column-header">
+                    <div class="column-title">
+                        📅 This Week
+                        <span class="column-count" id="week-count">10</span>
+                    </div>
+                </div>
+                <div class="task-area" id="week-tasks" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <!-- Urgent - Due Today -->
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <span class="priority-high">🔥</span>
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                            <span class="priority-urgent">TODAY</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Drew/US Soccer:</span> Review 7 NYC repair jobs & respond
+                        </div>
+                        <div class="task-meta">
+                            <span>📸 Check photos</span>
+                            <span>📦 Verify storage materials</span>
+                            <span>⏰ EOD deadline</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card concrete" draggable="true" ondragstart="drag(event)" data-category="concrete">
+                        <span class="priority-high">🔥</span>
+                        <div class="task-header">
+                            <span class="task-category">Concrete</span>
+                            <span class="priority-urgent">TODAY</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">DACG Concrete:</span> Get Georgia job start date
+                        </div>
+                        <div class="task-meta">
+                            <span>📞 Call required</span>
+                            <span>👷 Crew assignment pending</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <span class="priority-high">🔥</span>
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                            <span class="priority-urgent">TODAY</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">John Casey (Boston):</span> Notify 5-day delay, new start 26th
+                        </div>
+                        <div class="task-meta">
+                            <span>🚚 Shipment delayed</span>
+                            <span>📧 Customer notification</span>
+                        </div>
+                    </div>
+
+                    <!-- High Priority This Week -->
+                    <div class="task-card crew" draggable="true" ondragstart="drag(event)" data-category="crew">
+                        <span class="priority-high">⚡</span>
+                        <div class="task-header">
+                            <span class="task-category">Crew</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Kentucky Crew:</span> Replace Kevin, determine who to send
+                        </div>
+                        <div class="task-meta">
+                            <span>❄️ Weather concerns</span>
+                            <span>🤝 Talk to Kyle & Dad</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card materials" draggable="true" ondragstart="drag(event)" data-category="materials">
+                        <span class="priority-high">⚡</span>
+                        <div class="task-header">
+                            <span class="task-category">Materials</span>
+                        </div>
+                        <div class="task-title">
+                            Schedule Monday pickup for Asheville portable floor
+                        </div>
+                        <div class="task-meta">
+                            <span>📦 Kelly coordination</span>
+                            <span>🚚 Packing required</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card crew" draggable="true" ondragstart="drag(event)" data-category="crew">
+                        <span class="priority-high">⚡</span>
+                        <div class="task-header">
+                            <span class="task-category">Crew</span>
+                        </div>
+                        <div class="task-title">
+                            Create & send 2-week schedule for all crews
+                        </div>
+                        <div class="task-meta">
+                            <span>📅 Day-by-day planning</span>
+                            <span>⚠️ Everything changed today</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Lifetime Warner Park:</span> Reject forced schedule, negotiate dates
+                        </div>
+                        <div class="task-meta">
+                            <span>⏰ Schedule conflict</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Quality Contractor:</span> Confirm TBOR Phase 2 - Aug 25 start
+                        </div>
+                        <div class="task-meta">
+                            <span>📅 Start confirmation</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card materials" draggable="true" ondragstart="drag(event)" data-category="materials">
+                        <div class="task-header">
+                            <span class="task-category">Materials</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Lifetime Fitness Casey:</span> Confirm Sept 4 delivery
+                        </div>
+                        <div class="task-meta">
+                            <span>📦 Kelly coordination</span>
+                            <span>🚚 Delivery confirmation</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card internal" draggable="true" ondragstart="drag(event)" data-category="internal">
+                        <span class="priority-high">⚡</span>
+                        <div class="task-header">
+                            <span class="task-category">Internal</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Kyle:</span> Howard Middle School conflict with Lifetime projects
+                        </div>
+                        <div class="task-meta">
+                            <span>⚠️ Booked 6 months ago</span>
+                            <span>🔥 Major conflict</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="add-task-btn" onclick="addTask('week')">+ Add Task</button>
+            </div>
+
+            <!-- In Progress Column -->
+            <div class="column in-progress">
+                <div class="column-header">
+                    <div class="column-title">
+                        ⚡ In Progress
+                        <span class="column-count" id="progress-count">5</span>
+                    </div>
+                </div>
+                <div class="task-area" id="progress-tasks" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <div class="task-card materials" draggable="true" ondragstart="drag(event)" data-category="materials">
+                        <div class="task-header">
+                            <span class="task-category">Materials</span>
+                        </div>
+                        <div class="task-title">
+                            Pack/organize Asheville shipment (avoid wrong floor)
+                        </div>
+                        <div class="task-meta">
+                            <span>📦 In progress</span>
+                            <span>⚠️ Check portable flooring</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card customer" draggable="true" ondragstart="drag(event)" data-category="customer">
+                        <div class="task-header">
+                            <span class="task-category">Customer</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Barry Gladstone:</span> Arranging materials, hotels, Labor Ready
+                        </div>
+                        <div class="task-meta">
+                            <span>🏨 Hotels pending</span>
+                            <span>🚚 Penske rental needed</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card crew" draggable="true" ondragstart="drag(event)" data-category="crew">
+                        <div class="task-header">
+                            <span class="task-category">Crew</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Josh:</span> Getting October dates for planning
+                        </div>
+                        <div class="task-meta">
+                            <span>📅 Waiting on response</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card crew" draggable="true" ondragstart="drag(event)" data-category="crew">
+                        <div class="task-header">
+                            <span class="task-category">Crew</span>
+                        </div>
+                        <div class="task-title">
+                            <span class="task-client">Asheville Events:</span> Planning 42 guys deployment
+                        </div>
+                        <div class="task-meta">
+                            <span>⚠️ Mandatory dates</span>
+                            <span>👷 Large crew coordination</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card materials" draggable="true" ondragstart="drag(event)" data-category="materials">
+                        <div class="task-header">
+                            <span class="task-category">Materials</span>
+                        </div>
+                        <div class="task-title">
+                            NYC Storage inventory for US Soccer repairs
+                        </div>
+                        <div class="task-meta">
+                            <span>📦 Checking availability</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="add-task-btn" onclick="addTask('progress')">+ Add Task</button>
+            </div>
+
+            <!-- Done Column -->
+            <div class="column done">
+                <div class="column-header">
+                    <div class="column-title">
+                        ✅ Done
+                        <span class="column-count" id="done-count">2</span>
+                    </div>
+                </div>
+                <div class="task-area" id="done-tasks" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <div class="task-card internal" draggable="true" ondragstart="drag(event)" data-category="internal">
+                        <div class="task-header">
+                            <span class="task-category">Internal</span>
+                        </div>
+                        <div class="task-title">
+                            Brain dump completed - all tasks documented
+                        </div>
+                        <div class="task-meta">
+                            <span>✅ 25+ tasks captured</span>
+                        </div>
+                    </div>
+
+                    <div class="task-card internal" draggable="true" ondragstart="drag(event)" data-category="internal">
+                        <div class="task-header">
+                            <span class="task-category">Internal</span>
+                        </div>
+                        <div class="task-title">
+                            Task board system implemented
+                        </div>
+                        <div class="task-meta">
+                            <span>🎯 Ready to use</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="add-task-btn" onclick="addTask('done')">+ Add Task</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update date and time
+        function updateDateTime() {
+            const now = new Date();
+            const options = { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 60000);
+
+        // Drag and Drop functionality
+        function allowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+            ev.target.classList.add('dragging');
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const data = ev.dataTransfer.getData("text");
+            const draggedElement = document.getElementById(data) || 
+                                 document.querySelector('.dragging');
+            
+            if (draggedElement && ev.currentTarget.classList.contains('task-area')) {
+                ev.currentTarget.appendChild(draggedElement);
+                draggedElement.classList.remove('dragging');
+            }
+            
+            ev.currentTarget.classList.remove('drag-over');
+            updateCounts();
+        }
+
+        // Remove drag-over class when leaving
+        document.querySelectorAll('.task-area').forEach(area => {
+            area.addEventListener('dragleave', function(e) {
+                if (e.currentTarget === e.target) {
+                    e.currentTarget.classList.remove('drag-over');
+                }
+            });
+        });
+
+        // Filter functionality
+        let currentFilter = 'all';
+
+        function filterTasks(category) {
+            currentFilter = category;
+            const allCards = document.querySelectorAll('.task-card');
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            
+            // Update button states
+            filterButtons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Filter cards
+            allCards.forEach(card => {
+                if (category === 'all' || card.dataset.category === category) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            
+            updateCounts();
+        }
+
+        // Update counts
+        function updateCounts() {
+            const columns = {
+                'backlog-count': document.querySelectorAll('#backlog-tasks .task-card').length,
+                'week-count': document.querySelectorAll('#week-tasks .task-card').length,
+                'progress-count': document.querySelectorAll('#progress-tasks .task-card').length,
+                'done-count': document.querySelectorAll('#done-tasks .task-card').length
+            };
+            
+            let visibleBacklog = 0, visibleWeek = 0, visibleProgress = 0, visibleDone = 0;
+            
+            if (currentFilter === 'all') {
+                visibleBacklog = columns['backlog-count'];
+                visibleWeek = columns['week-count'];
+                visibleProgress = columns['progress-count'];
+                visibleDone = columns['done-count'];
+            } else {
+                document.querySelectorAll('#backlog-tasks .task-card').forEach(card => {
+                    if (card.dataset.category === currentFilter) visibleBacklog++;
+                });
+                document.querySelectorAll('#week-tasks .task-card').forEach(card => {
+                    if (card.dataset.category === currentFilter) visibleWeek++;
+                });
+                document.querySelectorAll('#progress-tasks .task-card').forEach(card => {
+                    if (card.dataset.category === currentFilter) visibleProgress++;
+                });
+                document.querySelectorAll('#done-tasks .task-card').forEach(card => {
+                    if (card.dataset.category === currentFilter) visibleDone++;
+                });
+            }
+            
+            document.getElementById('backlog-count').textContent = visibleBacklog;
+            document.getElementById('week-count').textContent = visibleWeek;
+            document.getElementById('progress-count').textContent = visibleProgress;
+            document.getElementById('done-count').textContent = visibleDone;
+            
+            // Update header stats
+            const totalVisible = visibleBacklog + visibleWeek + visibleProgress + visibleDone;
+            document.getElementById('total-tasks').textContent = totalVisible;
+            
+            // Count urgent tasks (those with 🔥)
+            let urgentCount = 0;
+            document.querySelectorAll('.priority-urgent').forEach(urgent => {
+                const card = urgent.closest('.task-card');
+                if (currentFilter === 'all' || card.dataset.category === currentFilter) {
+                    if (card.style.display !== 'none') urgentCount++;
+                }
+            });
+            document.getElementById('urgent-tasks').textContent = urgentCount;
+            
+            document.getElementById('week-tasks').textContent = visibleWeek;
+            document.getElementById('progress-tasks').textContent = visibleProgress;
+        }
+
+        // Add new task
+        function addTask(column) {
+            const taskText = prompt('Enter task description:');
+            if (!taskText) return;
+            
+            const category = prompt('Category: customer, concrete, crew, materials, internal, or planning?') || 'customer';
+            const priority = confirm('Is this high priority?');
+            
+            const taskCard = document.createElement('div');
+            taskCard.className = `task-card ${category}`;
+            taskCard.draggable = true;
+            taskCard.dataset.category = category;
+            taskCard.id = 'task-' + Date.now();
+            
+            taskCard.innerHTML = `
+                ${priority ? '<span class="priority-high">⚡</span>' : ''}
+                <div class="task-header">
+                    <span class="task-category">${category}</span>
+                </div>
+                <div class="task-title">${taskText}</div>
+                <div class="task-meta">
+                    <span>📌 Added ${new Date().toLocaleDateString()}</span>
+                </div>
+            `;
+            
+            taskCard.addEventListener('dragstart', drag);
+            
+            const columnMap = {
+                'backlog': 'backlog-tasks',
+                'week': 'week-tasks',
+                'progress': 'progress-tasks',
+                'done': 'done-tasks'
+            };
+            
+            document.getElementById(columnMap[column]).appendChild(taskCard);
+            updateCounts();
+        }
+
+        // Double-click to edit
+        document.addEventListener('dblclick', function(e) {
+            if (e.target.classList.contains('task-title')) {
+                const currentText = e.target.textContent;
+                const newText = prompt('Edit task:', currentText);
+                if (newText) {
+                    e.target.textContent = newText;
+                }
+            }
+        });
+
+        // Initialize counts
+        updateCounts();
+
+        // Add unique IDs to all cards for drag and drop
+        document.querySelectorAll('.task-card').forEach((card, index) => {
+            card.id = 'task-initial-' + index;
+        });
+    </script>
+</body>
+</html>
